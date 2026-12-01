@@ -74,6 +74,7 @@ function enterGame() {
   FX.bolts.length = 0;
   FX.storms.length = 0;
   FX.waves.length = 0;
+  FX.kraken = null;
   FX.quake = 0;
   FX.txt.length = 0;
   FX.logs.length = 0;

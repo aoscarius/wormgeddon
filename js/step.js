@@ -68,6 +68,7 @@ function step(dt, inputs) {
     }
   }
   if (G.tsu) tsunamiTick(dt);
+  if (G.kraken) krakenTick(dt);
   if (G.arma > 0) {
     G.arma -= dt;
     G.armaT = (G.armaT || 0) - dt;
@@ -213,6 +214,8 @@ function step(dt, inputs) {
       G.arma = 0;
       G.quake = 0;
       G.tsu = null;
+      if (G.kraken) for (const w of G.worms) w.held = null;
+      G.kraken = null;
       G.envThunder = 0;
       G.sched.length = 0;
     }

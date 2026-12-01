@@ -4,7 +4,7 @@ Generated from the git history by `python3 tools/changelog.py` - do not edit by 
 Commits are listed from the first one to the most recent; each is split into what was added,
 fixed, changed or refactored.
 
-63 commits, 2026-10-18 to 2026-10-31. Up to commit `d4deca76bb3233ba47f5bae71af2fed2cbdf0f6a`.
+65 commits, 2026-10-18 to 2026-12-01. Up to commit `a19a843b0b71d16a80e980ac830dc03be52986bb`.
 
 ## 2026-10-18
 
@@ -476,7 +476,21 @@ fixed, changed or refactored.
 **Changed**
 - Enhanced Neuralizer mechanics: update confusion effect to last for two turns, excluding the caster, and adjust related tests for functionality
 
-### [`d4deca7`](https://github.com/aoscarius/wormgeddon/commit/d4deca76bb3233ba47f5bae71af2fed2cbdf0f6a)
+### [`8af1715`](https://github.com/aoscarius/wormgeddon/commit/8af17157ed50a2efe0d4916704c69d575a9d36d9)
 
 **Added**
 - Added new lightsaber weapon, a duel between two characters with light sabers
+
+## 2026-11-10
+
+### [`d60cc30`](https://github.com/aoscarius/wormgeddon/commit/d60cc308995e84d9fe879c4cee37970dda2c74af)
+
+**Added**
+- Implement background hosting feature: allow matches to continue running when the tab is hidden, with related UI options and tests
+
+## 2026-12-01
+
+### [`a19a843`](https://github.com/aoscarius/wormgeddon/commit/a19a843b0b71d16a80e980ac830dc03be52986bb)
+
+**Added**
+- Implemented Kraken weapon: add mechanics for Kraken's rise, tentacle grabs, and hurling of worms, including audio, visual effects, and tests for functionality

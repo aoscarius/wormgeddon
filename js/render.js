@@ -6,7 +6,7 @@
  * Per-frame drawing: parallax sky, water, terrain, entities, effects and targeting previews.
  *
  * Depends on: sprites, worm-art, fx, terrain
- * Globals defined: SKY_CLOUDS, SKY_CLOUDS2, SKY_STARS, SKY_RAIN, mixHex, drawSky, drawSkyOverlay, drawNuke, drawDebug, drawTrajectories, DBG_PATHS, debugText, drawWater, drawSlab, drawBulletTime, render
+ * Globals defined: SKY_CLOUDS, SKY_CLOUDS2, SKY_STARS, SKY_RAIN, mixHex, drawSky, drawSkyOverlay, drawNuke, drawDebug, drawTrajectories, DBG_PATHS, debugText, drawWater, drawSlab, drawKraken, drawBulletTime, render
  */
 
 /* ---- Rendering ---- */
@@ -800,6 +800,7 @@ function render() {
     ctx2.fill();
     ctx2.restore();
   }
+  drawKraken();
   drawWater(true);
   if (UI.debug) {
     drawDebug();
@@ -908,6 +909,202 @@ function drawSlab() {
     }
   }
   ctx2.restore();
+}
+
+/**
+ * Release the Kraken (world coordinates, drawn just before the front water so its lower half stays submerged): the dome of the head
+ * with two slit-pupil eyes surfaces over KR_RISE s, one tentacle per victim reaches for the worm (it follows it while it is held and
+ * lifted), curls round it, then lets go at the throw and retracts; at the end the whole thing sinks back.
+ */
+function drawKraken() {
+  const k = FX.kraken;
+  if (!k) return;
+  const ease = v => {
+      v = clamp(v, 0, 1);
+      return v * v * (3 - 2 * v);
+    },
+    rise = ease(k.t / KR_RISE),
+    sink = ease((k.t - (KR_TIME - KR_SINK)) / KR_SINK),
+    up = rise * (1 - sink),
+    R = clamp(T.w * 0.05, 64, 100),
+    hx = k.x + Math.sin(k.t * 23) * (k.t < KR_RISE + 0.5 ? 2.5 : 1),
+    hy = G.waterY + R * 0.9 - R * 1.7 * up;
+  const g = ctx2;
+  g.save();
+  g.lineCap = 'round';
+  g.lineJoin = 'round';
+  // tentacles first, so the head overlaps their roots
+  k.arms.forEach((a, i) => {
+    const w = wById(a.id),
+      bx = hx + a.off * 0.8,
+      by = hy + R * 0.2;
+    let tx = bx,
+      ty = by - 20;
+    const tr = ease((k.t - KR_RISE * 0.7) / KR_REACH);
+    if (w) {
+      if (k.t < KR_THROW || !a.rel) {
+        a.last = [w.x, w.y - 5];
+        tx = bx + (w.x - bx) * tr;
+        ty = by + (w.y - 5 - by) * tr;
+        if (k.t >= KR_THROW) {
+          // released without an event (the worm died): fall back to where it was
+          a.rel = a.rel || { x: w.x, y: w.y };
+        }
+      } else {
+        const r = ease((k.t - KR_THROW) / KR_RETRACT);
+        tx = a.rel.x + (bx - a.rel.x) * r;
+        ty = a.rel.y - 5 + (by - 20 - a.rel.y + 5) * r;
+      }
+    } else if (a.last) {
+      tx = a.last[0];
+      ty = a.last[1];
+    }
+    if (up <= 0.02 || (k.t > KR_THROW + KR_RETRACT)) {
+      // nothing to show before the head surfaces / after the retraction (just a stump while sinking)
+      if (up <= 0.02) return;
+      tx = bx;
+      ty = by - 30 * up;
+    }
+    const dx = tx - bx,
+      dy = ty - by,
+      len = Math.hypot(dx, dy) || 1,
+      nx = -dy / len,
+      ny = dx / len,
+      sway = Math.sin(k.t * 3.2 + i * 1.7) * (40 + len * 0.22) * (1 - 0.5 * tr),
+      cx = (bx + tx) / 2 + nx * sway,
+      cy = (by + ty) / 2 + ny * sway + 30;
+    // the body of the tentacle: the bent path, an S-shaped wave running along it (towards the tip) and, when nothing is held, a
+    // spiral curl at the end; banded like a segmented limb, with a lighter ridge on top and a double row of suckers underneath
+    const held = !!(w && w.held),
+      N = 26,
+      pts = [];
+    for (let n = 0; n <= N; n++) {
+      const u = n / N,
+        x = (1 - u) * (1 - u) * bx + 2 * u * (1 - u) * cx + u * u * tx,
+        y = (1 - u) * (1 - u) * by + 2 * u * (1 - u) * cy + u * u * ty,
+        wave = Math.sin(u * 9 - k.t * 6 + i * 2) * (4 + 11 * u) * Math.sin(Math.PI * Math.min(1, u * 1.05)) ** 0.6 * (held ? 0.25 : 1);
+      pts.push([x + nx * wave, y + ny * wave]);
+    }
+    if (!held) {
+      // the free tip curls up into a spiral
+      const [px, py] = pts[N],
+        [qx, qy] = pts[N - 2],
+        dl = Math.hypot(px - qx, py - qy) || 1,
+        sgn = i % 2 ? 1 : -1,
+        R0 = 13 - 4 * tr,
+        ccx = px + (-(py - qy) / dl) * R0 * sgn,
+        ccy = py + ((px - qx) / dl) * R0 * sgn,
+        a0 = Math.atan2(py - ccy, px - ccx);
+      for (let n = 1; n <= 10; n++) {
+        const ang = a0 + sgn * n * 0.62 + Math.sin(k.t * 4 + i) * 0.15,
+          rr = R0 * (1 - n / 12);
+        pts.push([ccx + Math.cos(ang) * rr, ccy + Math.sin(ang) * rr]);
+      }
+    }
+    const M = pts.length - 1,
+      wd = u => 34 - 24 * u;
+    for (let pass = 0; pass < 3; pass++) {
+      for (let n = 0; n < M; n++) {
+        const u = n / M;
+        g.strokeStyle = pass === 0 ? '#1d0d2a' : pass === 1 ? `hsl(${292 - n * 0.9}, 40%, ${30 + 6 * Math.sin(n * 1.4) + u * 12}%)` : `hsla(300, 55%, ${62 + u * 10}%, .55)`;
+        g.lineWidth = pass === 0 ? wd(u) + 4.5 : pass === 1 ? wd(u) : wd(u) * 0.22;
+        g.beginPath();
+        if (pass === 2) {
+          // lighter ridge along the top of the limb
+          g.moveTo(pts[n][0] + nx * wd(u) * 0.18, pts[n][1] - wd(u) * 0.22);
+          g.lineTo(pts[n + 1][0] + nx * wd(u) * 0.18, pts[n + 1][1] - wd(u) * 0.22);
+        } else {
+          g.moveTo(pts[n][0], pts[n][1]);
+          g.lineTo(pts[n + 1][0], pts[n + 1][1]);
+        }
+        g.stroke();
+      }
+    }
+    // joints: a darker ring at every fourth segment
+    g.strokeStyle = 'rgba(25,8,40,.55)';
+    for (let n = 4; n < M - 2; n += 4) {
+      const [x0, y0] = pts[n],
+        [x1, y1] = pts[n + 1],
+        dl = Math.hypot(x1 - x0, y1 - y0) || 1,
+        hw = wd(n / M) * 0.5;
+      g.lineWidth = 2;
+      g.beginPath();
+      g.moveTo(x0 - ((y1 - y0) / dl) * hw, y0 + ((x1 - x0) / dl) * hw);
+      g.lineTo(x0 + ((y1 - y0) / dl) * hw, y0 - ((x1 - x0) / dl) * hw);
+      g.stroke();
+    }
+    // suckers: two staggered rows along the underside
+    for (let n = 2; n < M - 1; n += 2) {
+      const [x0, y0] = pts[n],
+        [x1, y1] = pts[n + 1],
+        dl = Math.hypot(x1 - x0, y1 - y0) || 1,
+        ux = -(y1 - y0) / dl,
+        uy = (x1 - x0) / dl,
+        hw = wd(n / M) * 0.5,
+        sr = Math.max(1.1, wd(n / M) * 0.17);
+      for (const sd of [-1, 1]) {
+        const sx = x0 + ux * hw * 0.45 * sd,
+          sy = y0 + uy * hw * 0.45 * sd + (sd > 0 ? 0 : 1);
+        g.fillStyle = '#f0cfe6';
+        g.beginPath();
+        g.arc(sx, sy, sr, 0, TAU);
+        g.fill();
+        g.fillStyle = '#b8689a';
+        g.beginPath();
+        g.arc(sx, sy, sr * 0.45, 0, TAU);
+        g.fill();
+      }
+    }
+    // the curl round the worm while it is held
+    if (w && w.held) {
+      g.strokeStyle = '#8b4aa8';
+      g.lineWidth = 4;
+      g.beginPath();
+      g.arc(w.x, w.y - 5, 11, k.t * 6, k.t * 6 + 4.6);
+      g.stroke();
+    }
+  });
+  // the head: a dome with spots, a darker underside and two angry eyes
+  if (up > 0.02) {
+    const gr = g.createRadialGradient(hx - R * 0.3, hy - R * 0.5, R * 0.1, hx, hy, R * 1.3);
+    gr.addColorStop(0, '#b06ad0');
+    gr.addColorStop(0.55, '#6b2f86');
+    gr.addColorStop(1, '#2a1038');
+    g.fillStyle = gr;
+    g.strokeStyle = '#1a0a24';
+    g.lineWidth = 5;
+    g.beginPath();
+    g.ellipse(hx, hy, R * 1.15, R, 0, 0, TAU);
+    g.fill();
+    g.stroke();
+    g.fillStyle = 'rgba(40,10,60,.35)';
+    for (const [sx, sy, sr] of [[-0.55, -0.55, 9], [0.1, -0.85, 7], [0.6, -0.5, 10], [0.3, -0.3, 5], [-0.2, -0.2, 6]]) {
+      g.beginPath();
+      g.arc(hx + sx * R, hy + sy * R, sr, 0, TAU);
+      g.fill();
+    }
+    for (const sx of [-1, 1]) {
+      const ex = hx + sx * R * 0.42,
+        ey = hy - R * 0.1,
+        blink = k.t > KR_RISE ? 1 : 0.5;
+      g.fillStyle = '#f6e04a';
+      g.beginPath();
+      g.ellipse(ex, ey, R * 0.2, R * 0.2 * blink, 0, 0, TAU);
+      g.fill();
+      g.stroke();
+      g.fillStyle = '#1a0a24';
+      g.beginPath();
+      g.ellipse(ex + sx * 1.5, ey, R * 0.05, R * 0.17 * blink, 0, 0, TAU);
+      g.fill();
+      // angry brow
+      g.lineWidth = 5;
+      g.beginPath();
+      g.moveTo(ex - sx * R * 0.26, ey - R * 0.3 + (sx > 0 ? 0 : 0));
+      g.lineTo(ex + sx * R * 0.2, ey - R * 0.12);
+      g.stroke();
+    }
+  }
+  g.restore();
 }
 
 /** Bullet Time: a green cast over the screen and columns of falling digital rain, fading in and out with the effect. */

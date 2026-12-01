@@ -7,7 +7,7 @@
  * weapon selection and the fire/charge state machine.
  *
  * Depends on: core, projectiles, combat, worms
- * Globals defined: muzzle, throwP, ray, melee, strike, surfaceAt, lightningRay, lightningBolt, quakeTick, tsunamiTick, cycleWorm,
+ * Globals defined: muzzle, throwP, ray, melee, strike, surfaceAt, lightningRay, lightningBolt, quakeTick, tsunamiTick, krakenTick, KR_*, cycleWorm,
  *     selectWeapon, holdingOther, handleFire, clickTarget, doFire
  */
 
@@ -1059,6 +1059,92 @@ registerWeapon({
     G.tsu = { dir, D, H0, t: 0, hit: [] };
     emit({ e: 'tsunami', dir, D, H0 });
     emit({ e: 'msg', t: 'TSUNAMI' });
+  },
+});
+/**
+ * Release the Kraken. A giant Kraken rises from the sea (KR_RISE s, earthquake and roar), its tentacles reach across the playfield
+ * for 4 to 5 random worms (KR_REACH s), grab and lift them (KR_HOLD s: the worm is held like in the Force Choke, w.held), then
+ * hurl each one away in a random upward direction with a high impulse (KR_SPEED px/s, w.fly: it takes more damage when it hits the
+ * terrain) and sink back. G.kraken = {t, x, arms:[{id, off}]} lives on the host; guests draw the animation (FX.kraken, started by
+ * the 'kraken' event) and see the worms through the snapshots. Worms already in the water and shadow clones are never taken.
+ */
+const KR_RISE = 1.2, // s: the head surfaces
+  KR_REACH = 1.1, // s: the tentacles stretch to their victims
+  KR_GRAB = KR_RISE + KR_REACH, // s: they close
+  KR_HOLD = 1,
+  KR_THROW = KR_GRAB + KR_HOLD, // s: the victims are hurled away
+  KR_RETRACT = 1,
+  KR_SINK = 0.7,
+  KR_TIME = KR_THROW + KR_RETRACT + KR_SINK - 0.4, // s: total
+  KR_LIFT = 34, // px a held worm is raised
+  KR_SPEED = 950, // px/s of the throw
+  KR_DMG = 6; // squeeze damage
+function krakenTick(dt) {
+  const s = G.kraken;
+  s.t += dt;
+  for (const a of s.arms) {
+    const w = wById(a.id);
+    if (!w || w.dead || a.done) continue;
+    if (s.t >= KR_GRAB && !a.grabbed) {
+      a.grabbed = 1;
+      w.held = { y0: w.y, x0: w.x, tick: 0 };
+      w.rope = null;
+      hurt(w, KR_DMG, { noEnd: true });
+      emit({ e: 'snd', s: 'thud' });
+      if (w.hp <= 0) processDeaths();
+    }
+    if (a.grabbed && w.held && !w.dead) {
+      const k = clamp((s.t - KR_GRAB) / 0.45, 0, 1),
+        lift = KR_LIFT * (1 - (1 - k) * (1 - k));
+      w.x = w.held.x0 + Math.sin(s.t * 31) * 1.2;
+      w.y = w.held.y0 - (solid(w.x, w.held.y0 - lift - 9) ? 0 : lift);
+      w.vx = w.vy = 0;
+      w.grounded = false;
+    }
+    if (s.t >= KR_THROW && a.grabbed && !a.done) {
+      a.done = 1;
+      if (w.held) {
+        const ang = -(0.2 + Math.random() * (Math.PI - 0.4)), // anywhere in the upper half-plane
+          sp = KR_SPEED * (0.85 + Math.random() * 0.3);
+        w.held = null;
+        w.vx = Math.cos(ang) * sp;
+        w.vy = Math.sin(ang) * sp;
+        w.fly = 1;
+        w.grounded = false;
+        emit({ e: 'krakenthrow', id: w.id, x: w.x, y: w.y });
+        emit({ e: 'snd', s: 'whoosh' });
+      }
+    }
+  }
+  if (s.t >= KR_TIME) {
+    for (const a of s.arms) {
+      const w = wById(a.id);
+      if (w && w.held) w.held = null; // never leave a worm hanging (e.g. a grab that came after a throw time)
+    }
+    G.kraken = null;
+  }
+}
+// Release the Kraken: a Kraken rises from the sea, grabs 4 to 5 random worms with its tentacles and hurls them away (see krakenTick).
+registerWeapon({
+  id: 'kraken',
+  name: 'Kraken',
+  code: 'KK',
+  ammo: 0,
+  delay: 0,
+  rare: true,
+  instant: true,
+  fire(c) {
+    const al = G.worms.filter(w => !w.dead && !w.clone && w.y < G.waterY);
+    for (let i = al.length - 1; i > 0; i--) {
+      const j = rndi(0, i);
+      [al[i], al[j]] = [al[j], al[i]];
+    }
+    const n = Math.min(al.length, rndi(4, 5)),
+      x = rnd(T.w * 0.3, T.w * 0.7);
+    G.kraken = { t: 0, x, arms: al.slice(0, n).map((w, i) => ({ id: w.id, off: (i - (n - 1) / 2) * 46 })) };
+    emit({ e: 'kraken', x, arms: G.kraken.arms.map(a => ({ id: a.id, off: a.off })) });
+    emit({ e: 'snd', s: 'kraken' });
+    emit({ e: 'msg', t: 'RELEASE THE KRAKEN' });
   },
 });
 // Scales of Justice: sets every worm to the average health.
