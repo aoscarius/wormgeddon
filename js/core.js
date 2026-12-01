@@ -41,7 +41,7 @@ for (const [cat, ids] of Object.entries({
   body: ['firepunch', 'dragonball', 'bat', 'kamikaze', 'hokuto', 'onigiri', 'gigantaxe', 'gandalf', 'lightsaber'], // direct contact with the worm's body
   short: ['shotgun', 'handgun', 'uzi', 'dynamite', 'mine', 'petrol', 'sheep', 'supersheep'], // close to the shooter
   long: ['bazooka', 'homing', 'mortar', 'grenade', 'cluster', 'banana', 'holy', 'airstrike', 'napalm', 'minestrike'],
-  destructive: ['donkey', 'armageddon', 'nuke', 'earthquake', 'tsunami', 'thanos'], // hits the whole level
+  destructive: ['donkey', 'armageddon', 'nuke', 'earthquake', 'tsunami', 'kraken', 'thanos'], // hits the whole level
   anime: ['dragonfire', 'thunder', 'hammer', 'kamehameha', 'proton', 'avada', 'forcechoke', 'timecar', 'tornado', 'bullettime', 'neuralizer', 'mindtransfer', 'rasenshuriken', 'shadowclone'], // fantasy and elemental powers
   tools: ['rope', 'jetpack', 'teleport', 'girder', 'blowtorch', 'drill', 'parachute'], // movement and digging
   special: ['scales', 'select', 'skip', 'surrender'], // everything else, and the turn controls
@@ -51,7 +51,7 @@ for (const [cat, ids] of Object.entries({
  * Environmental Chaos (cfg.env): these devastating environmental weapons cannot be chosen by the players any more; the game
  * triggers them by itself as natural disasters (see envChaos in match.js).
  */
-const ENV_WEAPONS = ['tornado', 'thunder', 'tsunami', 'earthquake', 'armageddon'];
+const ENV_WEAPONS = ['tornado', 'thunder', 'tsunami', 'earthquake', 'armageddon', 'kraken'];
 /** Is weapon `id` switched off by the Environmental Chaos mode of the running match? */
 const envBlocked = id => !!(G && G.cfg && G.cfg.env && ENV_WEAPONS.includes(id));
 /**

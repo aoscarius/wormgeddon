@@ -177,6 +177,22 @@ const SFX = {
   splash: () => noiseBurst(0.4, 0.14, 1400),
   beep: () => tone(900, 900, 0.05, 'square', 0.05),
   rumble: () => noiseBurst(0.5, 0.22, 160),
+  // Release the Kraken: a long earthquake rumble from the start, the deep ocean roar as the head breaks the surface (KR_RISE) and
+  // a second, shorter bellow when the tentacles close on their victims (KR_GRAB).
+  kraken: () => {
+    noiseBurst(4.2, 0.34, 130);
+    tone(46, 28, 4.2, 'sine', 0.26);
+    setTimeout(() => {
+      tone(95, 48, 2, 'sawtooth', 0.13);
+      tone(142, 66, 2, 'square', 0.05);
+      tone(60, 40, 2, 'sine', 0.2);
+      noiseBurst(1.8, 0.2, 700);
+    }, 850);
+    setTimeout(() => {
+      tone(120, 55, 0.9, 'sawtooth', 0.1);
+      noiseBurst(0.7, 0.18, 500);
+    }, 2250);
+  },
   zap: () => {
     noiseBurst(0.3, 0.3, 5000);
     tone(2600, 180, 0.25, 'sawtooth', 0.07);

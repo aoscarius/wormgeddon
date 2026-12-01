@@ -461,6 +461,19 @@ function applyEvent(e) {
       break;
     }
 
+    case 'kraken':
+      // Release the Kraken: the head surfaces (spray along the waterline), the whole screen shakes for the whole animation
+      FX.kraken = { t: 0, x: e.x, arms: e.arms.map(a => ({ id: a.id, off: a.off, rel: null })) };
+      FX.quake = Math.max(FX.quake, KR_TIME);
+      for (let x = e.x - 150; x <= e.x + 150; x += 30) puff(x, G.waterY, 3, 260, ['#cfe9ff', '#8cc4ee', '#fff'], 1.1, 3, 520, 'd');
+      break;
+    case 'krakenthrow': {
+      const a = FX.kraken && FX.kraken.arms.find(r => r.id === e.id);
+      if (a) a.rel = { x: e.x, y: e.y };
+      puff(e.x, e.y, 8, 160, ['#7a3a8a', '#cfe9ff', '#fff'], 0.5, 3, 200, 'c');
+      UI.shake = Math.min(18, UI.shake + 5);
+      break;
+    }
     case 'tsunami':
       FX.waves.push({ dir: e.dir, D: e.D, H0: e.H0, t: 0 });
       FX.quake = Math.max(FX.quake, 2);
@@ -651,6 +664,12 @@ function fxUpdate(dt) {
     p.x += p.dir * 520 * dt;
   }
   FX.planes = FX.planes.filter(p => p.t < 2.4);
+  if (FX.kraken) {
+    const k = FX.kraken;
+    k.t += dt;
+    if (k.t < KR_RISE + 0.5) UI.shake = Math.max(UI.shake, 9); // the heaviest rumble while it surfaces
+    if (k.t >= KR_TIME) FX.kraken = null;
+  }
   for (const wv of FX.waves) wv.t += dt;
   FX.waves = FX.waves.filter(wv => TSU_START + TSU_SPEED * wv.t < wv.D + 150);
   for (const s of FX.storms) s.t += dt;

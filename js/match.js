@@ -290,7 +290,7 @@ function startTurn() {
  * ENV_CHANCE, at a random moment of the turn, as one of ENV_WEAPONS at a random spot of the level.
  */
 const ENV_CHANCE = 0.45;
-const ENV_NAMES = { tornado: 'A tornado is coming', thunder: 'A thunderstorm is brewing', tsunami: 'A tsunami is coming', earthquake: 'The ground trembles', armageddon: 'Meteors are falling' };
+const ENV_NAMES = { tornado: 'A tornado is coming', thunder: 'A thunderstorm is brewing', tsunami: 'A tsunami is coming', earthquake: 'The ground trembles', kraken: 'The Kraken awakens', armageddon: 'Meteors are falling' };
 function envChaos() {
   if (G.round < 2 || Math.random() >= ENV_CHANCE) return;
   const kind = pick(ENV_WEAPONS),
@@ -318,6 +318,8 @@ function envDisasterActive() {
       return !!G.tsu;
     case 'earthquake':
       return G.quake > 0;
+    case 'kraken':
+      return !!G.kraken;
     case 'armageddon':
       return G.arma > 0;
     default:
@@ -346,6 +348,7 @@ function quietBlocker() {
   if (G.arma > 0) return 'armageddon';
   if (G.quake > 0) return 'earthquake';
   if (G.tsu) return 'tsunami';
+  if (G.kraken) return 'kraken';
   for (const p of G.projs) {
     const d = PTYPES[p.t];
     if (!(d.passive && p.fuse == null)) return 'projectile ' + p.t;

@@ -513,6 +513,71 @@ const ICON_DRAW = {
     icLine(g, 14, 30, 14, 38, 2.5, IC.steel);
     icLine(g, 50, 28, 50, 36, 2.5, IC.steel);
   },
+  // Kraken: a crested purple head with a grin and two big eyes, flanked by four S-curved tentacles with curled tips
+  // and suckers, rising from the waves.
+  kraken(g) {
+    g.lineCap = 'round';
+    g.lineJoin = 'round';
+    /** One tentacle: a cubic path from (x0, y0) to its tip with a curl at the end; ink outline, purple body, pale suckers. */
+    const arm = (pts, w, curl) => {
+      const [x0, y0, c1x, c1y, c2x, c2y, x3, y3] = pts,
+        P = [];
+      for (let n = 0; n <= 12; n++) {
+        const u = n / 12,
+          v = 1 - u;
+        P.push([v * v * v * x0 + 3 * v * v * u * c1x + 3 * v * u * u * c2x + u * u * u * x3, v * v * v * y0 + 3 * v * v * u * c1y + 3 * v * u * u * c2y + u * u * u * y3]);
+      }
+      const [px, py] = P[12],
+        [qx, qy] = P[10],
+        dl = Math.hypot(px - qx, py - qy) || 1,
+        R0 = 5.5,
+        cx = px + (-(py - qy) / dl) * R0 * curl,
+        cy = py + ((px - qx) / dl) * R0 * curl,
+        a0 = Math.atan2(py - cy, px - cx);
+      for (let n = 1; n <= 7; n++) P.push([cx + Math.cos(a0 + curl * n * 0.7) * R0 * (1 - n / 9), cy + Math.sin(a0 + curl * n * 0.7) * R0 * (1 - n / 9)]);
+      for (const pass of [0, 1]) {
+        for (let n = 0; n < P.length - 1; n++) {
+          const u = n / (P.length - 1),
+            ww = w * (1 - 0.72 * u);
+          g.strokeStyle = pass ? (n % 3 === 0 ? '#9a58b8' : '#7e3f9e') : IC.ink;
+          g.lineWidth = pass ? ww : ww + 3;
+          g.beginPath();
+          g.moveTo(P[n][0], P[n][1]);
+          g.lineTo(P[n + 1][0], P[n + 1][1]);
+          g.stroke();
+        }
+      }
+    };
+    // Inner tentacles, shorter and curling inwards
+    arm([26, 46, 18, 42, 26, 30, 16, 28], 8, 1); // inner left, shorter
+    arm([38, 46, 46, 42, 38, 30, 48, 28], 8, -1); // inner right
+    // Simple round head
+    icEllipse(g, 32, 42, 17, 16, '#7e3f9e');
+    g.strokeStyle = IC.ink;
+    g.beginPath();
+    g.ellipse(32, 42, 17, 16, 0, 0, TAU);
+    g.stroke();
+    // Outer tentacles, longer and curling outwards
+    arm([21, 56, 8, 50, 16, 32, 9, 19], 9, -1); // outer left, curls inwards at the top
+    arm([43, 56, 56, 50, 48, 32, 55, 19], 9, 1); // outer right
+    // Friendly cartoon eyes
+    g.strokeStyle = IC.ink;
+    g.lineWidth = 3;
+    icEllipse(g, 25, 45, 5, 6, IC.white);
+    icEllipse(g, 39, 45, 5, 6, IC.white);
+    icCircle(g, 26, 46, 2, IC.ink);
+    icCircle(g, 38, 46, 2, IC.ink);
+    // Blue ocean at the base
+    g.beginPath();
+    g.moveTo(2, 57);
+    g.quadraticCurveTo(12, 49, 22, 57);
+    g.quadraticCurveTo(32, 49, 42, 57);
+    g.quadraticCurveTo(52, 49, 62, 57);
+    g.lineTo(62, 64);
+    g.lineTo(2, 64);
+    g.closePath();
+    icPaint(g, IC.blue);
+  },
   tsunami(g) {
     g.beginPath();
     g.moveTo(4, 58);

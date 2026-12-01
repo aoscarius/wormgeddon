@@ -1,4 +1,4 @@
-"""Environmental Chaos mode (cfg.env): Tornado, Thunderstorm, Tsunami, Earthquake and Armageddon cannot be chosen (no ammo, not in
+"""Environmental Chaos mode (cfg.env): Tornado, Thunderstorm, Tsunami, Earthquake, Armageddon and the Kraken cannot be chosen (no ammo, not in
 the panel, never in crates), and instead strike by themselves at random places on random turns."""
 from common import game_page, finish, BASE
 from arena import ARENA_JS
@@ -96,6 +96,6 @@ with game_page(viewport={"width": 1100, "height": 700}) as (pg, errors):
     }
     assert not bad_clock, f"clock check failed: {bad_clock}"
     assert r["scheduled"] == 1 and r["unlucky"] == 0 and r["round1"] == 0, "a turn schedules a disaster only with the chance, from round 2"
-    assert r["seen"] == 5, f"all five disasters strike over many turns: {r['seen']}"
+    assert r["seen"] == 6, f"all six disasters strike over many turns: {r['seen']}"
     assert r["menu"], "menu option present"
     finish(errors)

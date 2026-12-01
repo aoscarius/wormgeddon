@@ -419,9 +419,10 @@ function drawWormBody(w) {
     g.translate(Math.sin(G.time * 47) * 1.3, Math.sin(G.time * 31) * 0.8);
     g.globalCompositeOperation = 'lighter';
     const hg = g.createRadialGradient(0, -4, 4, 0, -4, 24);
-    hg.addColorStop(0, 'rgba(120,170,255,0)');
-    hg.addColorStop(0.7, `rgba(120,170,255,${0.25 + 0.1 * Math.sin(G.time * 20)})`);
-    hg.addColorStop(1, 'rgba(120,170,255,0)');
+    const hc = FX.kraken ? '170,100,210' : '120,170,255'; // the Kraken's grip is violet, the Force's blue
+    hg.addColorStop(0, `rgba(${hc},0)`);
+    hg.addColorStop(0.7, `rgba(${hc},${0.25 + 0.1 * Math.sin(G.time * 20)})`);
+    hg.addColorStop(1, `rgba(${hc},0)`);
     g.fillStyle = hg;
     g.beginPath();
     g.arc(0, -4, 24, 0, TAU);
