@@ -7,7 +7,7 @@
  * passive physics for every other worm.
  *
  * Depends on: core, collision, combat
- * Globals defined: TOOL_LOCKED, TOOL_ATOMIC, FORCE_*, forceTick, WAND_*, wandTick, STAFF_*, staffTick, staffSlam, staffBreak, BT_*, btShield, btScale, btTick, btFire, btDeflect, NEU_*, neuTick, LS_*, saberTick, IR_*, ironRay, ironTick, MIND_ANIM, mindTick, mindLink, mindEnd, THANOS_RADIUS, THANOS_SHARE, SNAP_*, DUST_T, snapTick, dustTick, HYAKU_*, hyakuTick, kameTick, oniTick, protonTick, AXE_*, axeSpot, axeFoot, axeCrush, axeTick, ONI_*, doomBlast, walkStep, physBody, supported, physWorm, toolHurt, sinkWorm, ropePhys, controlWorm
+ * Globals defined: TOOL_LOCKED, TOOL_ATOMIC, FORCE_*, forceTick, WAND_*, wandTick, STAFF_*, staffTick, staffSlam, staffBreak, BT_*, btShield, btScale, btTick, btFire, btDeflect, NEU_*, neuTick, LS_*, saberTick, IR_*, ironRay, ironTick, HK_*, hulkTick, MIND_ANIM, mindTick, mindLink, mindEnd, THANOS_RADIUS, THANOS_SHARE, SNAP_*, DUST_T, snapTick, dustTick, HYAKU_*, hyakuTick, kameTick, oniTick, protonTick, AXE_*, axeSpot, axeFoot, axeCrush, axeTick, ONI_*, doomBlast, walkStep, physBody, supported, physWorm, toolHurt, sinkWorm, ropePhys, controlWorm
  */
 
 /* Generic grounded/airborne helper for walkers (worms, sheep) */
@@ -230,8 +230,8 @@ function toolHurt(w, tl, dt, cx, cy, reach, dmg, push) {
   }
 }
 /** Tools the player cannot stop with Space (they run their course), and those that must also outlast the turn clock. */
-const TOOL_LOCKED = { kami: 1, hyaku: 1, oni: 1, kame: 1, proton: 1, axe: 1, snap: 1, staff: 1, wand: 1, force: 1, bt: 1, neu: 1, mind: 1, saber: 1, iron: 1 };
-const TOOL_ATOMIC = { hyaku: 1, oni: 1, kame: 1, proton: 1, axe: 1, snap: 1, staff: 1, wand: 1, force: 1, bt: 1, neu: 1, mind: 1, saber: 1, iron: 1 };
+const TOOL_LOCKED = { kami: 1, hyaku: 1, oni: 1, kame: 1, proton: 1, axe: 1, snap: 1, staff: 1, wand: 1, force: 1, bt: 1, neu: 1, mind: 1, saber: 1, iron: 1, hulk: 1 };
+const TOOL_ATOMIC = { hyaku: 1, oni: 1, kame: 1, proton: 1, axe: 1, snap: 1, staff: 1, wand: 1, force: 1, bt: 1, neu: 1, mind: 1, saber: 1, iron: 1, hulk: 1 };
 /**
  * Hokuto Hyakuretsu Ken: reach of the barrage (px), its length and punch rate (s), damage per punch, dash speed (px/s),
  * how far past the victim the attacker ends (px), the dash when nobody was hit, the time between the last blow and the
@@ -799,6 +799,120 @@ function ironTick(w, tl, dt) {
     }
   }
 }
+/**
+ * Hulk Smash: the worm transforms into the Hulk (HK_MORPH s: shaking, veins, growth, ripping clothes, roar), then, with no
+ * control from the player, leaps around for HK_RAGE s: half of the leaps at a random worm, half in a random direction.
+ * A landing is not an explosion: it is an earthquake (G.quake, cracks and bounces) plus damage to every worm within HK_QR px
+ * that fades with the distance. It then shrinks back (HK_BACK s). tl.p = 0..1 over HK_TIME s is sent to guests. While it
+ * lasts the Hulk takes no damage (w.hulk, see hurt and explode).
+ */
+const HK_MORPH = 2.4,
+  HK_RAGE = 9,
+  HK_BACK = 0.8,
+  HK_TIME = HK_MORPH + HK_RAGE + HK_BACK,
+  HK_PAUSE = 0.35,
+  HK_QR = 300,
+  HK_QMIN = 2,
+  HK_QDMG = 12,
+  HK_FLY = 0.85; // s of a leap
+function hulkTick(w, tl, dt) {
+  if (tl.age === undefined) {
+    tl.age = 0;
+    tl.wait = HK_PAUSE;
+    w.hulk = true;
+    emit({ e: 'snd', s: 'hulk' });
+    emit({ e: 'flash', c: '#7dff5a', a: 0.35 });
+  }
+  const prev = tl.age;
+  tl.age += dt;
+  tl.p = +Math.min(1, tl.age / HK_TIME).toFixed(3);
+  const at = t => prev < t && tl.age >= t;
+  if (at(1.25)) {
+    // the clothes tear apart
+    emit({ e: 'hulkrip', x: w.x, y: w.y - 4 });
+    emit({ e: 'snd', s: 'hulkrip' });
+  }
+  if (at(1.9)) {
+    // the roar
+    emit({ e: 'hulkroar', x: w.x, y: w.y - 4 });
+    emit({ e: 'snd', s: 'hulkroar' });
+    emit({ e: 'flash', c: '#7dff5a', a: 0.6 });
+  }
+  if (at(HK_TIME - HK_BACK)) {
+    emit({ e: 'hulkback', x: w.x, y: w.y - 4 });
+    emit({ e: 'snd', s: 'hulkback' });
+  }
+  physWorm(w, dt, false);
+  if (w.dead) return;
+  if (tl.age < HK_MORPH) {
+    w.vx = 0; // still transforming: no leaping yet
+    return;
+  }
+  if (tl.air && w.grounded) {
+    // landed: no blast, the whole level shakes and everybody takes some damage that fades with the distance
+    tl.air = 0;
+    tl.wait = HK_PAUSE;
+    w.vx = 0;
+    emit({ e: 'hulksmash', x: w.x, y: w.y + 6 });
+    emit({ e: 'snd', s: 'hulksmash' });
+    emit({ e: 'quake', t: 1 });
+    emit({ e: 'cv', x: w.x, y: w.y + 7, r: 12, s: 0 });
+    G.quake = Math.max(G.quake || 0, 1.1);
+    for (const o of G.worms) {
+      if (o === w || o.dead) continue;
+      const d = Math.hypot(o.x - w.x, o.y - w.y);
+      if (d > HK_QR) continue;
+      hurt(o, Math.round(HK_QMIN + HK_QDMG * (1 - d / HK_QR)), { noEnd: true, src: w.id });
+      if (o.grounded) {
+        o.grounded = false;
+        o.vy = -rnd(120, 200);
+        o.vx += (o.x >= w.x ? 1 : -1) * rnd(30, 90) * (1 - d / HK_QR);
+      }
+    }
+    processDeaths();
+  } else if (!tl.air && w.grounded) {
+    if (tl.age >= HK_TIME) {
+      tl.t = 0;
+      return;
+    }
+    if (tl.age >= HK_TIME - HK_BACK) return; // shrinking back, no more leaps
+    tl.wait -= dt;
+    if (tl.wait <= 0) {
+      let dx = 0,
+        dy = 0;
+      const others = G.worms.filter(o => o !== w && !o.dead && !o.clone && o.y < G.waterY);
+      if (others.length && Math.random() < 0.5) {
+        // aimed at a random worm...
+        const t = others[rndi(0, others.length - 1)];
+        dx = t.x - w.x;
+        dy = t.y - w.y;
+      } else {
+        // ...or just somewhere: any direction, as long as it lands on the ground inside the level
+        for (let i = 0; i < 6; i++) {
+          const d = (Math.random() < 0.5 ? -1 : 1) * rnd(150, 420),
+            x = w.x + d,
+            sy = x > 40 && x < T.w - 40 ? surfaceAt(x) : null;
+          if (sy != null) {
+            dx = d;
+            dy = sy - w.y;
+            break;
+          }
+        }
+        if (!dx) dx = (w.x < T.w / 2 ? 1 : -1) * rnd(100, 200);
+      }
+      dx = clamp(dx, 30 - w.x, T.w - 30 - w.x); // never out of the level
+      w.face = dx >= 0 ? 1 : -1;
+      // the real flight time for the launch speed (which is clamped), so that it lands on the spot and does not overshoot
+      w.vy = clamp((dy - 0.5 * GRAV * HK_FLY * HK_FLY) / HK_FLY, -900, -380);
+      const ft = (-w.vy + Math.sqrt(Math.max(0, w.vy * w.vy + 2 * GRAV * dy))) / GRAV;
+      w.vx = clamp(dx / Math.max(0.3, ft), -620, 620);
+      w.grounded = false;
+      tl.air = 1;
+      emit({ e: 'snd', s: 'hulkjump' });
+    }
+  }
+  if (tl.age >= HK_TIME + 3) tl.t = 0; // safety: never stay stuck in the air
+}
 /** Fire held while Bullet Time runs: one more high-velocity round every BT_RATE s. */
 function btFire(w, dt) {
   const b = G.bt;
@@ -1056,12 +1170,14 @@ function controlWorm(w, inp, dt) {
     else if (tl.k === 'mind') mindTick(w, tl, dt);
     else if (tl.k === 'saber') saberTick(w, tl, dt);
     else if (tl.k === 'iron') ironTick(w, tl, dt);
+    else if (tl.k === 'hulk') hulkTick(w, tl, dt);
     if (inp.fireP && !TOOL_LOCKED[tl.k]) {
       tl.t = 0;
       inp.fireP = 0;
     }
     if (tl.t <= 0 && w.tool) {
       w.tool = null;
+      w.hulk = false;
       if (tl.k === 'neu' && G.phase === 'turn') toSettle();
       else if (tl.k === 'mind') mindLink(w, wById(tl.lv - 1));
       else if (G.phase === 'turn' && tl.k !== 'bt') {

@@ -330,6 +330,7 @@ function envDisasterActive() {
 function toSettle() {
   const w = activeWorm();
   if (w) {
+    w.hulk = false;
     // Everything the player was holding is dropped when the turn ends (rope included, otherwise
     // the worm would dangle and hold up the turn change).
     w.tool = null;

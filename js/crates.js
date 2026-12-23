@@ -61,6 +61,7 @@ const CRATE_WEAP = [
   'earthquake',
   'kraken',
   'ironman',
+  'hulk',
   'dragonfire',
   'thunder',
   'hammer',
@@ -69,7 +70,10 @@ const CRATE_WEAP = [
   'tsunami',
 ];
 /** Extremely rare weapons: never in the normal pool, each has this chance of replacing the item of a weapon crate. */
-const CRATE_RARE = { thanos: 0.03 };
+const CRATE_RARE = { 
+  thanos: 0.03, 
+  kraken: 0.05 
+};
 /** Drops a crate (35% health, 40% weapon, 25% utility) at a random x above the map. */
 function spawnCrate() {
   const x = 80 + Math.random() * (T.w - 160),

@@ -492,6 +492,20 @@ registerWeapon({
     return 'keep';
   },
 });
+// Hulk Smash: the worm turns into the Hulk and, out of the player's control, leaps around the level smashing the ground and every
+// worm it lands near, for HK_TIME s (see hulkTick in worms.js).
+registerWeapon({
+  id: 'hulk',
+  name: 'Hulk Smash',
+  code: 'HS',
+  ammo: 1,
+  delay: 6,
+  noEnd: true,
+  fire(c) {
+    c.w.tool = { k: 'hulk', t: 99, p: 0 };
+    return 'keep';
+  },
+});
 // Matrix "Bullet Time": the world slows to BT_SLOW for BT_TIME s while the caster keeps full speed and cannot be hurt; with the
 // weapon still selected, holding Fire sends a barrage of fast rounds that freeze in mid-air and speed up again when it ends.
 registerWeapon({

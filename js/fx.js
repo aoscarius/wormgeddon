@@ -530,6 +530,25 @@ function applyEvent(e) {
       break;
     case 'ironhit':
       puff(e.x, e.y, 5, 140, ['#fff', '#ffe08a', '#ff7a3a'], 0.3, 2, 200, 'c');
+    case 'hulksmash':
+      puff(e.x, e.y, 22, 260, ['#7a5a3a', '#5a8a3a', '#cfc7b0'], 0.7, 3.5, 500, 'c');
+      puff(e.x, e.y, 10, 200, ['#fff', '#b6ff90'], 0.35, 2.5, 0, 'c');
+      UI.shake = Math.min(18, UI.shake + 9);
+      break;
+    case 'hulkrip':
+      puff(e.x, e.y, 18, 300, ['#7a3d9a', '#5a2a74', '#e9ffe0'], 0.9, 3, 380, 'c');
+      FX.rings.push({ x: e.x, y: e.y, r: 70, t: 0, big: true });
+      UI.shake = Math.min(18, UI.shake + 6);
+      break;
+    case 'hulkroar':
+      puff(e.x, e.y, 26, 340, ['#b6ff90', '#4fb53a', '#fff'], 0.8, 3, 0, 'c');
+      FX.rings.push({ x: e.x, y: e.y, r: 70, t: 0, big: true });
+      setTimeout(() => FX.rings.push({ x: e.x, y: e.y, r: 70, t: 0, big: true }), 150);
+      setTimeout(() => FX.rings.push({ x: e.x, y: e.y, r: 70, t: 0, big: true }), 300);
+      UI.shake = Math.min(20, UI.shake + 12);
+      break;
+    case 'hulkback':
+      puff(e.x, e.y, 16, 160, ['#b6ff90', '#fff'], 0.6, 2.5, -60, 'c');
       break;
     case 'saberclash':
       puff(e.x, e.y, 14, 170, ['#fff', '#ffe9a0', '#9fd0ff', '#ff8f8f'], 0.35, 2, 220, 'c');

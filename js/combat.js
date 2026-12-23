@@ -131,6 +131,7 @@ function hurt(w, amt, o = {}) {
     emit({ e: 'btdefl', x: w.x, y: w.y - 4 });
     return;
   }
+  if (w.hulk) return; // the Hulk is unstoppable
   w.hp -= amt;
   w.pend += amt;
   if (w.id === G.active && (G.phase === 'turn' || G.phase === 'retreat') && !o.noEnd) toSettle();
@@ -156,6 +157,7 @@ function explode(x, y, r, dmg, push, o = {}) {
       dy = w.y - y - 2,
       d = Math.hypot(dx, dy);
     if (d >= reach) continue;
+    if (w.hulk) continue; // the Hulk is not pushed around either
     if (btShield(w)) {
       emit({ e: 'btdefl', x: w.x, y: w.y - 4 });
       continue;

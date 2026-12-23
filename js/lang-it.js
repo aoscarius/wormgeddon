@@ -213,6 +213,7 @@ I18N.it = {
   Tsunami: 'Tsunami',
   Kraken: 'Kraken',
   'Iron Man': 'Iron Man',
+  'Hulk Smash': 'Hulk Smash',
   'RELEASE THE KRAKEN': 'LIBERA IL KRAKEN',
   TSUNAMI: 'TSUNAMI',
   '{0} was swept away': '{0} \u00e8 stato spazzato via',

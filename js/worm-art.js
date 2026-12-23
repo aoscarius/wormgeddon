@@ -12,7 +12,7 @@
  * about y = +7.5, and `f` (= worm.face, +1 or -1) mirrors everything horizontally.
  *
  * Depends on: view (ctx2, CAM), core (G, aimDir, WEAPONS)
- * Globals defined: drawIronArmor, drawSaberDuel, TEAM_HATS, WORM_INK, WORM_SKIN, HELD_ITEMS, HP_HOLD, shownHp, hexRgb, rgbStr, wormBodyColor,
+ * Globals defined: drawIronArmor, drawHulk, drawSaberDuel, TEAM_HATS, WORM_INK, WORM_SKIN, HELD_ITEMS, HP_HOLD, shownHp, hexRgb, rgbStr, wormBodyColor,
  *     wCircle, drawHat, drawHeld, drawGrave, drawWorm, drawWormLabel, drawHeldWeaponBox, drawAim
  */
 
@@ -668,6 +668,7 @@ function drawWormBody(w) {
 
   drawSaberDuel(g, w, f);
   drawIronArmor(g, w, f);
+  drawHulk(g, w, f);
   // --- tool visuals (blowtorch flame, drill bit)
   if (w.tool) {
     const [dx, dy] = aimDir(w);
@@ -1473,6 +1474,208 @@ function drawIronArmor(g, w, f) {
       g.fill();
       g.globalCompositeOperation = 'source-over';
     }
+  }
+  g.restore();
+}
+/**
+ * Hulk Smash (worm local coordinates): a huge green brute (about 1.9x) that the worm turns into during the first HK_MORPH s: broad
+ * shoulders and muscular arms (raised while in the air, smashing down when grounded), an angry face with a heavy brow and a
+ * snarling mouth, torn purple shorts.
+ */
+function drawHulk(g, w, f) {
+  if (!w.tool || w.tool.k !== 'hulk') return;
+  const t = clamp(w.tool.p || 0, 0, 1) * HK_TIME,
+    ease = x => x * x * (3 - 2 * x),
+    back = clamp((t - (HK_TIME - HK_BACK)) / HK_BACK, 0, 1),
+    air = !w.grounded;
+  // size: tense, two heartbeats, the big surge (with overshoot), the roar, and the shrink at the end
+  let sc = 1,
+    green = 0,
+    tense = 0,
+    roar = 0;
+  if (t < 0.35) tense = t / 0.35;
+  else if (t < 1.25) {
+    const k = (t - 0.35) / 0.9;
+    sc = 1 + 0.12 * ease(k) + 0.07 * Math.max(0, Math.sin(k * Math.PI * 4));
+    green = ease(k);
+    tense = 1;
+  } else if (t < 1.9) {
+    const k = (t - 1.25) / 0.65,
+      o = 1.70158,
+      b = k - 1;
+    sc = 1.12 + 0.83 * (1 + (o + 1) * b * b * b + o * b * b);
+    green = 1;
+    tense = 1 - k;
+  } else {
+    sc = 1.85 + 0.1 * Math.max(0, 1 - (t - 1.9) / 0.5) + Math.sin(G.time * 22) * 0.015;
+    green = 1;
+    roar = t < HK_MORPH ? 1 : 0;
+  }
+  if (back > 0) {
+    sc = 1 + (sc - 1) * (1 - ease(back));
+    green = 1 - ease(back);
+    roar = 0;
+  }
+  const arm = roar ? 0 : air ? -1.1 : 0.5 + 0.5 * Math.sin(G.time * 9),
+    mix = (c0, c1) => {
+      const q = n => [1, 3, 5].map(i => parseInt(n.slice(i, i + 2), 16));
+      const a = q(c0),
+        b = q(c1);
+      return 'rgb(' + a.map((v, i) => Math.round(v + (b[i] - v) * green)) + ')';
+    },
+    skin = mix('#f2a99c', '#4fb53a'),
+    skinL = mix('#ffd0c4', '#74d85a'),
+    skinD = mix('#c9786c', '#3a9a2a'),
+    ink = mix('#6a2a2a', '#143a14'),
+    pound = roar ? Math.sin(G.time * 26) : 0;
+  g.save();
+  // the green aura swells with the transformation
+  if (green > 0.05 || tense > 0.3) {
+    const r = 16 * sc,
+      ga = g.createRadialGradient(0, -1, 3, 0, -1, r);
+    ga.addColorStop(0, 'rgba(140,255,100,' + (0.45 * green + 0.1 * tense) + ')');
+    ga.addColorStop(1, 'rgba(140,255,100,0)');
+    g.fillStyle = ga;
+    g.beginPath();
+    g.arc(0, -1, r, 0, TAU);
+    g.fill();
+  }
+  g.translate((Math.random() - 0.5) * 1.4 * tense, 7 + (Math.random() - 0.5) * 1.2 * tense);
+  g.scale(sc, sc);
+  g.translate(0, -7);
+  g.lineJoin = 'round';
+  g.lineCap = 'round';
+  // arms (behind the body): fists swinging up when leaping, down when walking, pounding the chest when roaring
+  for (const sx of [-1, 1]) {
+    const fx = roar ? sx * (3.2 + Math.max(0, sx * pound) * 1.8) : sx * 7.4 + sx * 3.5 * Math.cos(arm),
+      fy = roar ? -1.5 : -2 + 6 * Math.sin(arm + (sx > 0 ? 0 : 0.5));
+    g.lineWidth = 5.4;
+    g.strokeStyle = ink;
+    g.beginPath();
+    g.moveTo(sx * 5, -4);
+    g.lineTo(fx, fy);
+    g.stroke();
+    g.lineWidth = 3.8;
+    g.strokeStyle = skin;
+    g.stroke();
+    if (tense) {
+      g.lineWidth = 0.8;
+      g.strokeStyle = 'rgba(40,90,200,' + 0.6 * tense * (0.6 + 0.4 * Math.sin(G.time * 14)) + ')';
+      g.beginPath();
+      g.moveTo(sx * 5.5, -4.6);
+      g.lineTo((sx * 5.5 + fx) / 2 + 0.6, (-4.6 + fy) / 2 - 0.6);
+      g.lineTo(fx, fy - 0.8);
+      g.stroke();
+    }
+    g.fillStyle = skin;
+    g.strokeStyle = ink;
+    g.lineWidth = 1.2;
+    g.beginPath();
+    g.arc(fx, fy, 2.9, 0, TAU);
+    g.fill();
+    g.stroke();
+  }
+  // torso and head
+  const gr = g.createRadialGradient(-2, -5, 1, 0, -1, 10);
+  gr.addColorStop(0, skinL);
+  gr.addColorStop(1, skinD);
+  g.fillStyle = gr;
+  g.strokeStyle = ink;
+  g.lineWidth = 1.3;
+  g.beginPath();
+  g.ellipse(0, -1, 8.6, 9.2, 0, 0, TAU);
+  g.fill();
+  g.stroke();
+  // chest and abs; the throbbing veins of the transformation
+  g.strokeStyle = 'rgba(20,70,20,.55)';
+  g.lineWidth = 0.9;
+  g.beginPath();
+  g.moveTo(0, -4);
+  g.lineTo(0, 4);
+  g.moveTo(-4, 0);
+  g.lineTo(4, 0);
+  g.moveTo(-3.6, 3);
+  g.lineTo(3.6, 3);
+  g.stroke();
+  if (tense > 0) {
+    const th = 0.55 + 0.45 * Math.sin(G.time * 16);
+    g.strokeStyle = 'rgba(30,70,170,' + 0.75 * tense * th + ')';
+    g.lineWidth = 0.9;
+    for (const sx of [-1, 1]) {
+      g.beginPath();
+      g.moveTo(sx * 1, -8);
+      g.quadraticCurveTo(sx * 5, -6, sx * 4, -2);
+      g.lineTo(sx * 6, 2);
+      g.moveTo(sx * 4, -2);
+      g.lineTo(sx * 2.4, 1);
+      g.stroke();
+    }
+  }
+  // torn purple shorts (they only appear once the clothes rip)
+  if (t >= 1.25 || back > 0) {
+    g.fillStyle = '#7a3d9a';
+    g.strokeStyle = '#2a0f3a';
+    g.lineWidth = 1;
+    g.beginPath();
+    g.moveTo(-7, 3.6);
+    g.lineTo(7, 3.6);
+    g.lineTo(8, 8);
+    g.lineTo(5, 6.4);
+    g.lineTo(3, 8.4);
+    g.lineTo(0, 6.6);
+    g.lineTo(-3, 8.4);
+    g.lineTo(-5, 6.4);
+    g.lineTo(-8, 8);
+    g.closePath();
+    g.fill();
+    g.stroke();
+  }
+  // face: heavy brow, angry eyes (glowing green from the surge on), snarl or roar
+  const glow = green > 0.6;
+  if (glow) {
+    g.fillStyle = 'rgba(160,255,120,.45)';
+    for (const sx of [-1, 1]) {
+      g.beginPath();
+      g.arc(f * 2.8 + sx * 2.4, -5.6, 3.4, 0, TAU);
+      g.fill();
+    }
+  }
+  g.fillStyle = glow ? '#eaffd8' : '#fff';
+  g.strokeStyle = ink;
+  g.lineWidth = 1;
+  for (const sx of [-1, 1]) {
+    g.beginPath();
+    g.ellipse(f * 2.8 + sx * 2.4, -5.6, 1.9, 1.6, 0, 0, TAU);
+    g.fill();
+    g.stroke();
+  }
+  g.fillStyle = glow ? '#2c9a14' : ink;
+  for (const sx of [-1, 1]) {
+    g.beginPath();
+    g.arc(f * 3.5 + sx * 2.4, -5.5, 0.8, 0, TAU);
+    g.fill();
+  }
+  g.lineWidth = 2;
+  g.strokeStyle = ink;
+  g.beginPath();
+  g.moveTo(f * 2.8 - 5.6, -8.4 + (roar ? 0.8 : 0));
+  g.lineTo(f * 2.8, -6.6);
+  g.lineTo(f * 2.8 + 5.6, -8.4 + (roar ? 0.8 : 0));
+  g.stroke();
+  g.fillStyle = '#240c0c';
+  g.lineWidth = 1;
+  g.beginPath();
+  if (roar) g.ellipse(f * 3, -1.6, 3.2, 2.2 + 0.5 * Math.sin(G.time * 30), 0, 0, TAU);
+  else {
+    g.moveTo(f * 3 - 3.4, -2.8);
+    g.quadraticCurveTo(f * 3, -0.8 + (air ? 1.4 : 0), f * 3 + 3.4, -2.8);
+    g.closePath();
+  }
+  g.fill();
+  g.stroke();
+  if (roar) {
+    g.fillStyle = '#fff';
+    g.fillRect(f * 3 - 2.4, -3.4, 4.8, 0.9);
   }
   g.restore();
 }

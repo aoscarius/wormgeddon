@@ -542,6 +542,34 @@ const ICON_DRAW = {
     icLine(g, 40, 44, 36, 46, 2, IC.red);
     icLine(g, 21, 12, 28, 9, 2.4, '#ff8f86');
   },
+  // Hulk Smash: an angry green head with a heavy brow, wild dark hair, glaring eyes and gritted teeth.
+  hulk(g) {
+    g.lineJoin = 'round';
+    // wild hair
+    icPoly(g, [12, 28, 8, 14, 20, 18, 22, 4, 32, 14, 42, 4, 44, 18, 56, 14, 52, 28], '#2b2236');
+    // head
+    g.beginPath();
+    g.moveTo(14, 26);
+    g.quadraticCurveTo(32, 14, 50, 26);
+    g.lineTo(52, 40);
+    g.quadraticCurveTo(50, 58, 32, 60);
+    g.quadraticCurveTo(14, 58, 12, 40);
+    g.closePath();
+    icPaint(g, '#4fb53a');
+    // heavy brow
+    icPoly(g, [12, 28, 32, 36, 52, 28, 50, 34, 32, 42, 14, 34], '#3a9a2a');
+    // glaring eyes
+    icPoly(g, [18, 36, 29, 39, 28, 44, 20, 43], '#eaffd8');
+    icPoly(g, [46, 36, 35, 39, 36, 44, 44, 43], '#eaffd8');
+    icCircle(g, 25, 41, 2.2, '#2c9a14');
+    icCircle(g, 39, 41, 2.2, '#2c9a14');
+    // gritted teeth
+    icRect(g, 20, 49, 24, 8, '#fff', 3);
+    icLine(g, 26, 49, 26, 57, 1.6, IC.ink);
+    icLine(g, 32, 49, 32, 57, 1.6, IC.ink);
+    icLine(g, 38, 49, 38, 57, 1.6, IC.ink);
+    icLine(g, 20, 53, 44, 53, 1.6, IC.ink);
+  },
   // Kraken: a crested purple head with a grin and two big eyes, flanked by four S-curved tentacles with curled tips
   // and suckers, rising from the waves.
   kraken(g) {

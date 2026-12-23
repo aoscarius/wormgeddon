@@ -279,6 +279,35 @@ const SFX = {
     tone(750, 760, 2.6, 'square', 0.03);
     noiseBurst(2.6, 0.08, 4500);
   },
+  // Hulk Smash: the roar of the transformation (hulk), the grunt of every leap and the crash of every landing.
+  hulk: () => {
+    tone(130, 55, 1.3, 'sawtooth', 0.12);
+    tone(195, 80, 1.1, 'square', 0.05);
+    noiseBurst(1.0, 0.25, 900);
+    setTimeout(() => tone(110, 70, 0.7, 'sawtooth', 0.1), 800);
+  },
+  hulkrip: () => {
+    noiseBurst(0.4, 0.5, 3500);
+    tone(400, 120, 0.25, 'sawtooth', 0.1);
+  },
+  hulkroar: () => {
+    tone(90, 60, 1.0, 'sawtooth', 0.16);
+    tone(140, 70, 0.9, 'square', 0.07);
+    noiseBurst(0.9, 0.3, 700);
+  },
+  hulkback: () => {
+    tone(120, 300, 0.6, 'sine', 0.09);
+    noiseBurst(0.4, 0.15, 2500);
+  },
+  hulkjump: () => {
+    tone(160, 90, 0.3, 'sawtooth', 0.08);
+    noiseBurst(0.25, 0.15, 1200);
+  },
+  hulksmash: () => {
+    noiseBurst(0.6, 0.4, 500);
+    tone(90, 30, 0.5, 'sine', 0.3);
+    tone(60, 25, 0.6, 'sawtooth', 0.1);
+  },
   mindtransfer: () => {
     tone(300, 900, 0.5, 'sine', 0.09);
     tone(310, 1200, 0.9, 'triangle', 0.06);
