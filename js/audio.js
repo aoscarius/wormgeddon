@@ -267,6 +267,18 @@ const SFX = {
     }, 330);
   },
   // Mind Transfer Jutsu: an eerie rising warble as the spirit leaves the body (MIND_ANIM = 1.3 s).
+  // Iron Man: the armor assembling and the thrusters (ironman), then the continuous repulsor beam (ironlaser, IR_BEAM s).
+  ironman: () => {
+    tone(200, 1400, 0.8, 'sawtooth', 0.05);
+    tone(90, 60, 2.4, 'sawtooth', 0.05);
+    noiseBurst(2.2, 0.12, 900);
+    setTimeout(() => tone(500, 1800, 0.25, 'square', 0.05), 700);
+  },
+  ironlaser: () => {
+    tone(1500, 1650, 2.6, 'sawtooth', 0.045);
+    tone(750, 760, 2.6, 'square', 0.03);
+    noiseBurst(2.6, 0.08, 4500);
+  },
   mindtransfer: () => {
     tone(300, 900, 0.5, 'sine', 0.09);
     tone(310, 1200, 0.9, 'triangle', 0.06);

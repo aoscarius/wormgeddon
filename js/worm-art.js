@@ -12,7 +12,7 @@
  * about y = +7.5, and `f` (= worm.face, +1 or -1) mirrors everything horizontally.
  *
  * Depends on: view (ctx2, CAM), core (G, aimDir, WEAPONS)
- * Globals defined: drawSaberDuel, TEAM_HATS, WORM_INK, WORM_SKIN, HELD_ITEMS, HP_HOLD, shownHp, hexRgb, rgbStr, wormBodyColor,
+ * Globals defined: drawIronArmor, drawSaberDuel, TEAM_HATS, WORM_INK, WORM_SKIN, HELD_ITEMS, HP_HOLD, shownHp, hexRgb, rgbStr, wormBodyColor,
  *     wCircle, drawHat, drawHeld, drawGrave, drawWorm, drawWormLabel, drawHeldWeaponBox, drawAim
  */
 
@@ -667,6 +667,7 @@ function drawWormBody(w) {
   }
 
   drawSaberDuel(g, w, f);
+  drawIronArmor(g, w, f);
   // --- tool visuals (blowtorch flame, drill bit)
   if (w.tool) {
     const [dx, dy] = aimDir(w);
@@ -1176,6 +1177,305 @@ function drawWormBody(w) {
   g.restore();
 }
 
+/**
+ * Iron Man (worm local coordinates), as in the films: a blue scan flickers over the worm, then the suit assembles piece by piece
+ * (boots from below, gauntlets from the sides, chest plate with the arc reactor from the front, pauldrons, the helmet from above),
+ * every piece spinning in, snapping into place with a flash of sparks; the faceplate slams shut and the eyes light up.
+ * It then flies on thruster flames, raises the palm at the target (the repulsor charges while it hovers, IR_HOVER) and fires the
+ * laser along ironRay (it stops at the first worm or wall). At the end the pieces fly apart again.
+ */
+function drawIronArmor(g, w, f) {
+  if (!w.tool || w.tool.k !== 'iron') return;
+  const p = clamp(w.tool.p || 0, 0, 1),
+    t = p * IR_TIME,
+    rev = clamp((IR_TIME - t) / 0.7, 0, 1), // 1 while assembled, 0 when the armor has come apart again
+    tw = wById((w.tool.lv || 0) - 1),
+    beamOn = t >= IR_FIRE && t < IR_FIRE + IR_BEAM && tw && !tw.dead,
+    flying = t > IR_ARMOR - 0.1 && t < IR_TIME - 0.6,
+    ease = u => 1 - Math.pow(1 - clamp(u, 0, 1), 3),
+    back = u => {
+      u = clamp(u, 0, 1);
+      return 1 + 2.2 * Math.pow(u - 1, 3) + 1.2 * Math.pow(u - 1, 2); // easeOutBack: a small overshoot as it snaps on
+    };
+  const RED = '#c4202a',
+    DRED = '#7a0f18',
+    GOLD = '#f2c14e',
+    DGOLD = '#a8741a',
+    INK = '#2a0508';
+  g.save();
+  g.lineJoin = 'round';
+  g.lineCap = 'round';
+  /** A piece: flies in from (fx, fy) over [t0, t0+dur] spinning, draws with `fn` at its final place, flashes when it lands. */
+  const piece = (t0, dur, fx, fy, spin, fn) => {
+    const u = clamp((t - t0) / dur, 0, 1),
+      v = Math.min(u, rev);
+    if (v <= 0) return;
+    const e = back(v),
+      k = 1 - e;
+    g.save();
+    g.globalAlpha = clamp(v * 2.5, 0, 1);
+    g.translate(fx * k, fy * k);
+    g.rotate(spin * k);
+    g.scale(0.7 + 0.3 * e, 0.7 + 0.3 * e);
+    fn();
+    g.restore();
+    // the flash of the snap
+    const dl = t - (t0 + dur);
+    if (dl > -0.03 && dl < 0.22 && rev >= 1) {
+      g.save();
+      g.globalCompositeOperation = 'lighter';
+      g.globalAlpha = 1 - dl / 0.22;
+      g.strokeStyle = '#fff2c0';
+      g.lineWidth = 1.4;
+      g.beginPath();
+      g.arc(0, -1, 7 + dl * 60, 0, TAU);
+      g.stroke();
+      g.fillStyle = '#ffe9a0';
+      for (let i = 0; i < 6; i++) {
+        const a = i * 1.05 + t0 * 9;
+        g.beginPath();
+        g.arc(Math.cos(a) * (6 + dl * 70), -1 + Math.sin(a) * (6 + dl * 70), 1.1, 0, TAU);
+        g.fill();
+      }
+      g.restore();
+    }
+  };
+  // 0) the scan: a blue holographic shell and a sweeping line, before the pieces arrive
+  if (t < 0.9 && rev >= 1) {
+    g.save();
+    g.globalCompositeOperation = 'lighter';
+    g.globalAlpha = 0.55 * Math.sin((t / 0.9) * Math.PI);
+    g.strokeStyle = '#6fd6ff';
+    g.lineWidth = 1;
+    g.beginPath();
+    g.ellipse(0, -1, 8.4, 9.4, 0, 0, TAU);
+    g.stroke();
+    const sy = -10 + 20 * ((t * 2.2) % 1);
+    g.beginPath();
+    g.moveTo(-10, sy);
+    g.lineTo(10, sy);
+    g.stroke();
+    g.restore();
+  }
+  // thruster flames under the boots (behind the suit)
+  if (flying && rev > 0.2) {
+    g.globalCompositeOperation = 'lighter';
+    for (const dx of [-3.2, 3.2]) {
+      const h = 11 + Math.sin(G.time * 60 + dx) * 3.5;
+      const gr = g.createLinearGradient(0, 6, 0, 6 + h);
+      gr.addColorStop(0, 'rgba(255,255,255,.95)');
+      gr.addColorStop(0.35, 'rgba(120,205,255,.85)');
+      gr.addColorStop(1, 'rgba(60,120,255,0)');
+      g.fillStyle = gr;
+      g.beginPath();
+      g.moveTo(dx - 2.4, 6);
+      g.lineTo(dx + 2.4, 6);
+      g.lineTo(dx, 6 + h);
+      g.closePath();
+      g.fill();
+    }
+    g.globalCompositeOperation = 'source-over';
+  }
+  // 1) the red under-suit that closes over the worm, fading in while the plates arrive
+  {
+    const a = clamp((t - 0.55) / 0.9, 0, 1) * (rev >= 1 ? 1 : rev);
+    if (a > 0) {
+      g.globalAlpha = a;
+      g.fillStyle = RED;
+      g.strokeStyle = INK;
+      g.lineWidth = 1.2;
+      g.beginPath();
+      g.ellipse(0, -1, 7.4, 8.4, 0, 0, TAU);
+      g.fill();
+      g.stroke();
+      g.globalAlpha = 1;
+    }
+  }
+  // 2) boots from below
+  for (const sx of [-1, 1])
+    piece(0.0 + (sx > 0 ? 0.08 : 0), 0.5, sx * 4, 34, sx * 2.2, () => {
+      g.fillStyle = GOLD;
+      g.strokeStyle = DGOLD;
+      g.lineWidth = 1;
+      g.beginPath();
+      g.ellipse(sx * 3.2, 6, 3.4, 2.4, 0, 0, TAU);
+      g.fill();
+      g.stroke();
+    });
+  // 3) the belt and gold trim at the waist, from the sides
+  piece(0.3, 0.5, -26, 6, -2, () => {
+    g.fillStyle = GOLD;
+    g.fillRect(-7, 1.8, 14, 2);
+  });
+  // 4) chest plate with the arc reactor, from the front
+  piece(0.6, 0.6, f * 22, -18, f * 2.4, () => {
+    g.fillStyle = DRED;
+    g.strokeStyle = INK;
+    g.lineWidth = 1;
+    g.beginPath();
+    g.moveTo(-5.4, -7);
+    g.lineTo(5.4, -7);
+    g.lineTo(4, 3);
+    g.lineTo(-4, 3);
+    g.closePath();
+    g.fill();
+    g.stroke();
+    g.fillStyle = GOLD;
+    g.fillRect(-5.6, -7.6, 11.2, 1.6);
+    g.globalCompositeOperation = 'lighter';
+    const pulse = 0.8 + 0.2 * Math.sin(G.time * 6),
+      rg = g.createRadialGradient(f * 0.8, -2, 0, f * 0.8, -2, 5.6);
+    rg.addColorStop(0, `rgba(255,255,255,${pulse})`);
+    rg.addColorStop(0.45, 'rgba(120,215,255,.9)');
+    rg.addColorStop(1, 'rgba(60,140,255,0)');
+    g.fillStyle = rg;
+    g.beginPath();
+    g.arc(f * 0.8, -2, 5.6, 0, TAU);
+    g.fill();
+    g.globalCompositeOperation = 'source-over';
+  });
+  // 5) pauldrons from above-left and above-right
+  for (const sx of [-1, 1])
+    piece(0.95 + (sx > 0 ? 0.07 : 0), 0.5, sx * 30, -30, sx * 3, () => {
+      g.fillStyle = RED;
+      g.strokeStyle = INK;
+      g.lineWidth = 1;
+      g.beginPath();
+      g.ellipse(sx * 7.2, -5.4, 3.4, 2.7, sx * 0.5, 0, TAU);
+      g.fill();
+      g.stroke();
+      g.fillStyle = GOLD;
+      g.fillRect(sx * 7.2 - 1.4, -5.8, 2.8, 1);
+    });
+  // 6) the helmet drops in from above; then the faceplate slams shut and the eyes light up
+  piece(1.2, 0.5, 0, -46, f * 1.6, () => {
+    g.fillStyle = RED;
+    g.strokeStyle = INK;
+    g.lineWidth = 1.1;
+    g.beginPath();
+    g.ellipse(f * 0.6, -8.4, 5.2, 5.6, 0, 0, TAU);
+    g.fill();
+    g.stroke();
+    g.fillStyle = DRED;
+    g.fillRect(f > 0 ? -2.6 : -4.4, -12.6, 7, 1.2);
+  });
+  {
+    const fp = clamp((t - 1.58) / 0.14, 0, 1) * (rev >= 1 ? 1 : rev), // faceplate flaps down fast
+      eye = clamp((t - 1.76) / 0.2, 0, 1) * (rev >= 1 ? 1 : rev);
+    if (fp > 0) {
+      g.fillStyle = GOLD;
+      g.strokeStyle = DGOLD;
+      g.lineWidth = 1;
+      g.beginPath();
+      g.moveTo(f * 0.2, -12 + 0 * fp);
+      g.lineTo(f * 6.2, -11);
+      g.lineTo(f * 5.6, -6.4 + 3 * (1 - fp) * -1);
+      g.lineTo(f * 2.4, -4.2);
+      g.lineTo(f * 0.2, -5.6);
+      g.closePath();
+      g.globalAlpha = fp;
+      g.fill();
+      g.stroke();
+      g.globalAlpha = 1;
+    }
+    if (eye > 0) {
+      g.globalCompositeOperation = 'lighter';
+      g.fillStyle = `rgba(230,250,255,${eye})`;
+      g.fillRect(f > 0 ? 1.6 : -6.2, -9, 4.6, 1.5);
+      const eg = g.createRadialGradient(f * 3.6, -8.2, 0, f * 3.6, -8.2, 7);
+      eg.addColorStop(0, `rgba(150,230,255,${0.7 * eye})`);
+      eg.addColorStop(1, 'rgba(100,200,255,0)');
+      g.fillStyle = eg;
+      g.beginPath();
+      g.arc(f * 3.6, -8.2, 7, 0, TAU);
+      g.fill();
+      g.globalCompositeOperation = 'source-over';
+    }
+  }
+  // 7) the repulsor arm: gauntlet flying in, then raised at the target
+  const armIn = clamp((t - 0.3) / 0.5, 0, 1) * (rev >= 1 ? 1 : rev);
+  if (armIn > 0.5) {
+    const rest = f > 0 ? 0.9 : Math.PI - 0.9,
+      toT = tw && tw.y !== undefined ? Math.atan2(tw.y - 4 - (w.y - 1), tw.x - w.x) : rest,
+      aim = ease((t - (IR_ARMOR + IR_RISE * 0.7)) / (IR_RISE * 0.3 + IR_HOVER * 0.5)),
+      ang = beamOn ? ironRay(w, tw).ang : rest + (toT - rest) * aim,
+      hx = Math.cos(ang) * IR_HAND,
+      hy = -1 + Math.sin(ang) * IR_HAND;
+    g.strokeStyle = INK;
+    g.lineWidth = 4.8;
+    g.beginPath();
+    g.moveTo(f * 4, -3);
+    g.lineTo(hx, hy);
+    g.stroke();
+    g.strokeStyle = RED;
+    g.lineWidth = 3.2;
+    g.stroke();
+    g.strokeStyle = GOLD;
+    g.lineWidth = 1.2;
+    g.beginPath();
+    g.moveTo(hx - Math.cos(ang) * 4, hy - Math.sin(ang) * 4);
+    g.lineTo(hx, hy);
+    g.stroke();
+    g.fillStyle = GOLD;
+    g.beginPath();
+    g.arc(hx, hy, 2.5, 0, TAU);
+    g.fill();
+    // the repulsor charging in the palm while it hovers, then the laser itself
+    const ch = clamp((t - (IR_ARMOR + IR_RISE)) / IR_HOVER, 0, 1);
+    if (ch > 0 && t < IR_FIRE + IR_BEAM && tw && !tw.dead) {
+      g.globalCompositeOperation = 'lighter';
+      const R = 2 + 7 * (beamOn ? 1 : ch);
+      const pg = g.createRadialGradient(hx, hy, 0, hx, hy, R + 3);
+      pg.addColorStop(0, 'rgba(255,255,255,1)');
+      pg.addColorStop(0.5, 'rgba(255,190,110,.8)');
+      pg.addColorStop(1, 'rgba(255,90,40,0)');
+      g.fillStyle = pg;
+      g.beginPath();
+      g.arc(hx, hy, R + 3, 0, TAU);
+      g.fill();
+      if (!beamOn) {
+        // converging rings while it charges
+        g.strokeStyle = `rgba(255,220,160,${0.8 * (1 - ch)})`;
+        g.lineWidth = 1;
+        for (let i = 0; i < 2; i++) {
+          g.beginPath();
+          g.arc(hx, hy, 14 * (1 - ((ch * 2 + i * 0.5) % 1)) + 2, 0, TAU);
+          g.stroke();
+        }
+      }
+      g.globalCompositeOperation = 'source-over';
+    }
+    if (beamOn) {
+      const r = ironRay(w, tw),
+        bx = r.x1 - w.x,
+        by = r.y1 - w.y,
+        fl2 = 0.8 + 0.2 * Math.sin(G.time * 70);
+      g.globalCompositeOperation = 'lighter';
+      for (const [lw, col] of [
+        [8 * fl2, 'rgba(255,70,40,.32)'],
+        [4, 'rgba(255,170,90,.8)'],
+        [1.6, 'rgba(255,255,255,1)'],
+      ]) {
+        g.strokeStyle = col;
+        g.lineWidth = lw;
+        g.beginPath();
+        g.moveTo(hx, hy);
+        g.lineTo(bx, by);
+        g.stroke();
+      }
+      const eg = g.createRadialGradient(bx, by, 0, bx, by, 11);
+      eg.addColorStop(0, 'rgba(255,255,255,.95)');
+      eg.addColorStop(0.5, 'rgba(255,170,80,.6)');
+      eg.addColorStop(1, 'rgba(255,90,40,0)');
+      g.fillStyle = eg;
+      g.beginPath();
+      g.arc(bx, by, 11, 0, TAU);
+      g.fill();
+      g.globalCompositeOperation = 'source-over';
+    }
+  }
+  g.restore();
+}
 /**
  * Lightsaber duel (worm local coordinates): the attacker holds a blue blade and its adjacent target a red one; both ignite,
  * swing towards each other so that the blades meet at every beat (LS_BEAT); the attacker then spins round (LS_SPIN..LS_STRIKE)

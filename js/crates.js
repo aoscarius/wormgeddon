@@ -60,6 +60,7 @@ const CRATE_WEAP = [
   'dragonball',
   'earthquake',
   'kraken',
+  'ironman',
   'dragonfire',
   'thunder',
   'hammer',

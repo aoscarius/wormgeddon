@@ -528,6 +528,9 @@ function applyEvent(e) {
       UI.flash = e.c;
       UI.flashA = e.a || 1;
       break;
+    case 'ironhit':
+      puff(e.x, e.y, 5, 140, ['#fff', '#ffe08a', '#ff7a3a'], 0.3, 2, 200, 'c');
+      break;
     case 'saberclash':
       puff(e.x, e.y, 14, 170, ['#fff', '#ffe9a0', '#9fd0ff', '#ff8f8f'], 0.35, 2, 220, 'c');
       SFX.saberclash();

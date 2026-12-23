@@ -513,6 +513,35 @@ const ICON_DRAW = {
     icLine(g, 14, 30, 14, 38, 2.5, IC.steel);
     icLine(g, 50, 28, 50, 36, 2.5, IC.steel);
   },
+  // Iron Man: a red helmet with a gold faceplate, two white eye slits and a highlight, over a repulsor beam.
+  ironman(g) {
+    g.lineJoin = 'round';
+    icLine(g, 36, 56, 62, 56, 4, IC.orange);
+    icLine(g, 36, 56, 62, 56, 1.6, IC.white);
+    g.beginPath();
+    g.moveTo(14, 30);
+    g.quadraticCurveTo(14, 6, 32, 6);
+    g.quadraticCurveTo(50, 6, 50, 30);
+    g.lineTo(48, 46);
+    g.quadraticCurveTo(44, 58, 32, 60);
+    g.quadraticCurveTo(20, 58, 16, 46);
+    g.closePath();
+    icPaint(g, IC.red);
+    g.beginPath();
+    g.moveTo(20, 20);
+    g.lineTo(44, 20);
+    g.lineTo(46, 38);
+    g.quadraticCurveTo(42, 52, 32, 55);
+    g.quadraticCurveTo(22, 52, 18, 38);
+    g.closePath();
+    icPaint(g, IC.gold);
+    icPoly(g, [21, 28, 30, 31, 30, 35, 22, 34], IC.white);
+    icPoly(g, [43, 28, 34, 31, 34, 35, 42, 34], IC.white);
+    icLine(g, 32, 40, 32, 50, 2, IC.red);
+    icLine(g, 24, 44, 28, 46, 2, IC.red);
+    icLine(g, 40, 44, 36, 46, 2, IC.red);
+    icLine(g, 21, 12, 28, 9, 2.4, '#ff8f86');
+  },
   // Kraken: a crested purple head with a grin and two big eyes, flanked by four S-curved tentacles with curled tips
   // and suckers, rising from the waves.
   kraken(g) {

@@ -7,7 +7,7 @@
  * passive physics for every other worm.
  *
  * Depends on: core, collision, combat
- * Globals defined: TOOL_LOCKED, TOOL_ATOMIC, FORCE_*, forceTick, WAND_*, wandTick, STAFF_*, staffTick, staffSlam, staffBreak, BT_*, btShield, btScale, btTick, btFire, btDeflect, NEU_*, neuTick, LS_*, saberTick, MIND_ANIM, mindTick, mindLink, mindEnd, THANOS_RADIUS, THANOS_SHARE, SNAP_*, DUST_T, snapTick, dustTick, HYAKU_*, hyakuTick, kameTick, oniTick, protonTick, AXE_*, axeSpot, axeFoot, axeCrush, axeTick, ONI_*, doomBlast, walkStep, physBody, supported, physWorm, toolHurt, sinkWorm, ropePhys, controlWorm
+ * Globals defined: TOOL_LOCKED, TOOL_ATOMIC, FORCE_*, forceTick, WAND_*, wandTick, STAFF_*, staffTick, staffSlam, staffBreak, BT_*, btShield, btScale, btTick, btFire, btDeflect, NEU_*, neuTick, LS_*, saberTick, IR_*, ironRay, ironTick, MIND_ANIM, mindTick, mindLink, mindEnd, THANOS_RADIUS, THANOS_SHARE, SNAP_*, DUST_T, snapTick, dustTick, HYAKU_*, hyakuTick, kameTick, oniTick, protonTick, AXE_*, axeSpot, axeFoot, axeCrush, axeTick, ONI_*, doomBlast, walkStep, physBody, supported, physWorm, toolHurt, sinkWorm, ropePhys, controlWorm
  */
 
 /* Generic grounded/airborne helper for walkers (worms, sheep) */
@@ -230,8 +230,8 @@ function toolHurt(w, tl, dt, cx, cy, reach, dmg, push) {
   }
 }
 /** Tools the player cannot stop with Space (they run their course), and those that must also outlast the turn clock. */
-const TOOL_LOCKED = { kami: 1, hyaku: 1, oni: 1, kame: 1, proton: 1, axe: 1, snap: 1, staff: 1, wand: 1, force: 1, bt: 1, neu: 1, mind: 1, saber: 1 };
-const TOOL_ATOMIC = { hyaku: 1, oni: 1, kame: 1, proton: 1, axe: 1, snap: 1, staff: 1, wand: 1, force: 1, bt: 1, neu: 1, mind: 1, saber: 1 };
+const TOOL_LOCKED = { kami: 1, hyaku: 1, oni: 1, kame: 1, proton: 1, axe: 1, snap: 1, staff: 1, wand: 1, force: 1, bt: 1, neu: 1, mind: 1, saber: 1, iron: 1 };
+const TOOL_ATOMIC = { hyaku: 1, oni: 1, kame: 1, proton: 1, axe: 1, snap: 1, staff: 1, wand: 1, force: 1, bt: 1, neu: 1, mind: 1, saber: 1, iron: 1 };
 /**
  * Hokuto Hyakuretsu Ken: reach of the barrage (px), its length and punch rate (s), damage per punch, dash speed (px/s),
  * how far past the victim the attacker ends (px), the dash when nobody was hit, the time between the last blow and the
@@ -708,6 +708,97 @@ function saberTick(w, tl, dt) {
     emit({ e: 'snd', s: 'saberoff' });
   }
 }
+/**
+ * Iron Man: the armor assembles piece by piece around the worm (IR_ARMOR s), it rises slowly and straight up IR_LIFT px (IR_RISE s),
+ * hovers and raises a hand towards the chosen enemy (tl.lv = its id + 1) charging the repulsor (IR_HOVER s), then fires the laser
+ * for IR_BEAM s (tl.p = 0..1 over IR_TIME s is sent to guests). The beam is a real ray (ironRay): it stops at the first thing on
+ * its line, another worm or the terrain, so the worm it hits is burned (IR_DMG every IR_TICK s, a 'ironhit' event per tick) and
+ * a wall in the way just stops it (sparks, the ground is not dug). At the end the armor comes apart while the worm glides back down to exactly where it stood.
+ */
+const IR_ARMOR = 2.0,
+  IR_RISE = 2.6,
+  IR_HOVER = 1.0,
+  IR_BEAM = 2.6,
+  IR_LAND = 1.6,
+  IR_FIRE = IR_ARMOR + IR_RISE + IR_HOVER, // s: the laser starts
+  IR_TIME = IR_FIRE + IR_BEAM + IR_LAND,
+  IR_LIFT = 95,
+  IR_TICK = 0.2,
+  IR_DMG = 4,
+  IR_HAND = 11; // px from the body centre to the palm
+/**
+ * The laser's line: from the palm of worm `w` towards `tw`, stopped by the first worm (not `w`) or solid terrain on the way.
+ * Returns {x0, y0, x1, y1, who} with who = the worm hit, or null when the terrain stopped it (or nothing did).
+ */
+function ironRay(w, tw) {
+  const ang = Math.atan2(tw.y - 4 - (w.y - 1), tw.x - w.x),
+    dx = Math.cos(ang),
+    dy = Math.sin(ang),
+    x0 = w.x + dx * IR_HAND,
+    y0 = w.y - 1 + dy * IR_HAND;
+  for (let d = 0; d < 1600; d += 3) {
+    const x = x0 + dx * d,
+      y = y0 + dy * d;
+    if (x < 0 || x > T.w || y > G.waterY + 40) return { x0, y0, x1: x, y1: y, who: null, ang };
+    for (const o of G.worms) if (o !== w && !o.dead && Math.hypot(o.x - x, o.y - 2 - y) < 8) return { x0, y0, x1: x, y1: y, who: o, ang };
+    if (d > 4 && solid(x, y)) return { x0, y0, x1: x, y1: y, who: null, ang };
+  }
+  return { x0, y0, x1: x0 + dx * 1600, y1: y0 + dy * 1600, who: null, ang };
+}
+function ironTick(w, tl, dt) {
+  const tw = wById(tl.lv - 1);
+  if (tl.age === undefined) {
+    tl.age = 0;
+    tl.x0 = w.x;
+    tl.y0 = w.y;
+    tl.top = 0; // the free height above the worm (the armor never flies into the terrain)
+    while (tl.top < IR_LIFT && !solid(w.x, tl.y0 - tl.top - 12)) tl.top += 2;
+    tl.acc = 0;
+    tl.beamEnd = IR_FIRE + IR_BEAM;
+  }
+  tl.age += dt;
+  tl.p = +Math.min(1, tl.age / IR_TIME).toFixed(3);
+  const alive = tw && !tw.dead;
+  if (alive && tl.age < tl.beamEnd) w.face = tw.x >= w.x ? 1 : -1;
+  if (!alive) tl.beamEnd = Math.min(tl.beamEnd, Math.max(tl.age, IR_ARMOR + IR_RISE)); // the target is gone: no beam, land
+  // altitude: a slow smooth rise, hover, and the glide back down
+  let k;
+  if (tl.age < IR_ARMOR) k = 0;
+  else if (tl.age < IR_ARMOR + IR_RISE) k = (tl.age - IR_ARMOR) / IR_RISE;
+  else if (tl.age < tl.beamEnd) k = 1;
+  else k = Math.max(0, 1 - (tl.age - tl.beamEnd) / IR_LAND);
+  k = k * k * (3 - 2 * k);
+  if (tl.age < IR_TIME) {
+    w.vx = w.vy = 0;
+    w.grounded = false;
+    w.x = tl.x0;
+    w.y = tl.y0 - Math.min(IR_LIFT, tl.top) * k + Math.sin(tl.age * 3) * 1.1 * k; // a slight hover bob
+  } else {
+    // back exactly where it started
+    w.x = tl.x0;
+    w.y = tl.y0;
+    w.vx = w.vy = 0;
+    w.grounded = true;
+    tl.t = 0;
+    return;
+  }
+  if (alive && tl.age >= IR_FIRE && tl.age < tl.beamEnd) {
+    if (!tl.on) {
+      tl.on = 1;
+      emit({ e: 'snd', s: 'ironlaser' });
+    }
+    tl.acc += dt;
+    while (tl.acc >= IR_TICK) {
+      tl.acc -= IR_TICK;
+      const r = ironRay(w, tw);
+      emit({ e: 'ironhit', x: r.x1, y: r.y1 });
+      if (r.who) {
+        hurt(r.who, IR_DMG, { src: w.id, noEnd: true });
+        if (r.who.hp <= 0) processDeaths();
+      }
+    }
+  }
+}
 /** Fire held while Bullet Time runs: one more high-velocity round every BT_RATE s. */
 function btFire(w, dt) {
   const b = G.bt;
@@ -964,6 +1055,7 @@ function controlWorm(w, inp, dt) {
     else if (tl.k === 'neu') neuTick(w, tl, dt);
     else if (tl.k === 'mind') mindTick(w, tl, dt);
     else if (tl.k === 'saber') saberTick(w, tl, dt);
+    else if (tl.k === 'iron') ironTick(w, tl, dt);
     if (inp.fireP && !TOOL_LOCKED[tl.k]) {
       tl.t = 0;
       inp.fireP = 0;

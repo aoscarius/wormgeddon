@@ -459,6 +459,39 @@ registerWeapon({
     return 'keep';
   },
 });
+// Iron Man: click an enemy; the armor assembles around the worm, it flies straight up, points a hand at the target and burns it
+// with a repulsor laser, then lands (see ironTick in worms.js).
+registerWeapon({
+  id: 'ironman',
+  name: 'Iron Man',
+  code: 'IM',
+  ammo: 1,
+  delay: 6,
+  click: true,
+  instant: true,
+  noEnd: true,
+  fire(c) {
+    let tw = null,
+      best = 70;
+    for (const o of G.worms) {
+      if (o.dead || o.clone || o.team === c.w.team) continue;
+      const d = Math.hypot(o.x - c.target.x, o.y - c.target.y);
+      if (d < best) {
+        best = d;
+        tw = o;
+      }
+    }
+    if (!tw) {
+      emit({ e: 'msg', t: 'Click an enemy worm' });
+      return 'miss';
+    }
+    c.w.face = tw.x >= c.w.x ? 1 : -1;
+    emit({ e: 'mark', x: tw.x, y: tw.y - 20 });
+    emit({ e: 'snd', s: 'ironman' });
+    c.w.tool = { k: 'iron', t: 99, p: 0, lv: tw.id + 1 };
+    return 'keep';
+  },
+});
 // Matrix "Bullet Time": the world slows to BT_SLOW for BT_TIME s while the caster keeps full speed and cannot be hurt; with the
 // weapon still selected, holding Fire sends a barrage of fast rounds that freeze in mid-air and speed up again when it ends.
 registerWeapon({
